@@ -357,6 +357,31 @@ void DrawThemeSegment(HWND parent, const DRAWITEMSTRUCT* dis) {
 
 // Hover tracking for owner-drawn buttons. Also maps double clicks to plain clicks so quick
 // repeated toggling is never swallowed (owner-drawn buttons report BN_DOUBLECLICKED otherwise).
+// Draws an owner-drawn item off-screen and copies it in one step, so hover and state
+// changes never show a half-painted button.
+void DrawItemBuffered(const DRAWITEMSTRUCT* dis, const std::function<void(const DRAWITEMSTRUCT*)>& draw) {
+    const RECT& rc = dis->rcItem;
+    const int w = rc.right - rc.left;
+    const int h = rc.bottom - rc.top;
+    HDC mem = (w > 0 && h > 0) ? CreateCompatibleDC(dis->hDC) : nullptr;
+    HBITMAP bmp = mem ? CreateCompatibleBitmap(dis->hDC, w, h) : nullptr;
+    if (!mem || !bmp) {
+        if (bmp) DeleteObject(bmp);
+        if (mem) DeleteDC(mem);
+        draw(dis);
+        return;
+    }
+    HGDIOBJ oldBmp = SelectObject(mem, bmp);
+    DRAWITEMSTRUCT copy = *dis;
+    copy.hDC = mem;
+    OffsetRect(&copy.rcItem, -rc.left, -rc.top);
+    draw(&copy);
+    BitBlt(dis->hDC, rc.left, rc.top, w, h, mem, 0, 0, SRCCOPY);
+    SelectObject(mem, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+}
+
 LRESULT CALLBACK ButtonHoverSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR subclassId, DWORD_PTR) {
     switch (msg) {
     case WM_MOUSEMOVE:
@@ -376,10 +401,27 @@ LRESULT CALLBACK ButtonHoverSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPA
         break;
     case WM_MOUSELEAVE:
         if (g_hoverControl == hwnd) {
+            // Buttons track the mouse themselves and can cancel our tracking, which yields a
+            // leave while the cursor is still inside. Re-arm instead of repainting (flicker).
+            POINT pt{};
+            RECT rc{};
+            GetCursorPos(&pt);
+            GetWindowRect(hwnd, &rc);
+            if (PtInRect(&rc, pt) && WindowFromPoint(pt) == hwnd) {
+                TRACKMOUSEEVENT tme{};
+                tme.cbSize = sizeof(tme);
+                tme.dwFlags = TME_LEAVE;
+                tme.hwndTrack = hwnd;
+                TrackMouseEvent(&tme);
+                break;
+            }
             g_hoverControl = nullptr;
             InvalidateRect(hwnd, nullptr, FALSE);
         }
         break;
+    case WM_ERASEBKGND:
+        // Owner-drawn buttons paint every pixel themselves; erasing first only flickers.
+        return 1;
     case WM_LBUTTONDBLCLK:
         msg = WM_LBUTTONDOWN;
         break;

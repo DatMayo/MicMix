@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cwctype>
 #include <exception>
+#include <functional>
 #include <limits>
 #include <mutex>
 #include <string>
@@ -388,6 +389,9 @@ void PublishUpdateInfo(const UpdateInfo& info);
 UpdateInfo GetUpdateInfo();
 void ShowUpdateHint(HWND hwnd);
 void DrawUpdateButton(const DRAWITEMSTRUCT* dis);
+void DrawItemBuffered(const DRAWITEMSTRUCT* dis, const std::function<void(const DRAWITEMSTRUCT*)>& draw);
+bool DispatchMainDrawItem(HWND hwnd, const DRAWITEMSTRUCT* dis);
+bool DispatchMiniDrawItem(const DRAWITEMSTRUCT* dis);
 
 inline int S(int px) {
     return MulDiv(px, g_dpi, 96);
