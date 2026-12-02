@@ -74,7 +74,7 @@ int ts3plugin_apiVersion() {
 }
 
 const char* ts3plugin_author() {
-    return "Dabinuss";
+    return "Dabinuss, Mario Franze";
 }
 
 const char* ts3plugin_description() {

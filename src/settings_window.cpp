@@ -150,6 +150,7 @@ bool IsOwnerPushButtonControlId(int id) {
     case IDC_MUTE_HOTKEY_SET:
     case IDC_MIC_INPUT_HOTKEY_SET:
     case IDC_OPEN_MINI:
+    case IDC_STATUS_ACTION:
         return true;
     default:
         return false;
@@ -188,6 +189,8 @@ bool IsHandCursorControlId(int id) {
     case IDC_LANGUAGE:
     case IDC_UPDATE:
     case IDC_UPDATE_CHECK:
+    case IDC_STATUS_ACTION:
+    case IDC_MINI_FORCE_TX:
     case IDC_MINI_POWER:
     case IDC_MINI_SOURCE:
     case IDC_MINI_MUTE_MUSIC:
@@ -417,7 +420,7 @@ void SetControlEnabled(HWND hwnd, int controlId, bool enabled) {
     InvalidateRect(ctl, nullptr, TRUE);
 }
 
-HeaderStatusBadgeState ResolveHeaderStatusBadgeState(const MicMixSettings& settings, const SourceStatus& status) {
+HeaderStatusBadgeState ResolveHeaderStatusBadgeState(const MicMixSettings& settings, const SourceStatus& status, const TelemetrySnapshot& t) {
     if (status.state == SourceState::Error) {
         return HeaderStatusBadgeState::Error;
     }
@@ -427,7 +430,8 @@ HeaderStatusBadgeState ResolveHeaderStatusBadgeState(const MicMixSettings& setti
     if (settings.musicMuted) {
         return HeaderStatusBadgeState::Muted;
     }
-    return HeaderStatusBadgeState::Active;
+    // "Sending" only when TeamSpeak really sends voice packets.
+    return t.transmitting ? HeaderStatusBadgeState::Active : HeaderStatusBadgeState::Waiting;
 }
 
 void UpdateWindowTitleState(HWND hwnd, bool active) {
@@ -443,8 +447,8 @@ void UpdateWindowTitleState(HWND hwnd, bool active) {
     SetWindowTextW(hwnd, title.c_str());
 }
 
-void UpdateHeaderStatusBadgeState(HWND hwnd, const MicMixSettings& settings, const SourceStatus& status) {
-    const HeaderStatusBadgeState nextBadge = ResolveHeaderStatusBadgeState(settings, status);
+void UpdateHeaderStatusBadgeState(HWND hwnd, const MicMixSettings& settings, const SourceStatus& status, const TelemetrySnapshot& t) {
+    const HeaderStatusBadgeState nextBadge = ResolveHeaderStatusBadgeState(settings, status, t);
     if (nextBadge != g_headerStatusBadgeState) {
         g_headerStatusBadgeState = nextBadge;
         InvalidateRect(GetDlgItem(hwnd, IDC_POWER), nullptr, FALSE);
@@ -1123,8 +1127,8 @@ void UpdateStatus(HWND hwnd, bool includeDetails) {
     const bool sourceUp = IsSourceStateActive(st.state);
     SetControlEnabled(hwnd, IDC_MIC_INPUT_MUTE, sourceUp);
     SetControlEnabled(hwnd, IDC_MUTE, sourceUp);
-    UpdateHeaderStatusBadgeState(hwnd, s, st);
-    UpdateStatusCardText(hwnd, st);
+    UpdateHeaderStatusBadgeState(hwnd, s, st, t);
+    UpdateStatusCardText(hwnd, s, st, t);
     if (GetOwnerCheckboxValue(IDC_MUTE) != s.musicMuted) {
         SetOwnerCheckboxValue(IDC_MUTE, s.musicMuted);
         InvalidateRect(GetDlgItem(hwnd, IDC_MUTE), nullptr, TRUE);
@@ -1433,9 +1437,12 @@ std::wstring GetComboSelectedText(HWND combo) {
 }
 
 // Status card headline and route line; repaints only when the text changes.
-void UpdateStatusCardText(HWND hwnd, const SourceStatus& st) {
+bool g_statusActionVisible = false;
+
+void UpdateStatusCardText(HWND hwnd, const MicMixSettings& s, const SourceStatus& st, const TelemetrySnapshot& t) {
     std::wstring title;
     std::wstring subtitle;
+    bool showAction = false;
     const std::wstring src = GetComboSelectedText(GetDlgItem(hwnd, IDC_SOURCE));
     std::wstring mic = GetComboSelectedText(GetDlgItem(hwnd, IDC_MIC_DEVICE));
     if (mic.empty()) {
@@ -1451,6 +1458,22 @@ void UpdateStatusCardText(HWND hwnd, const SourceStatus& st) {
         title = Tr(Str::StatusMuted);
         subtitle = route;
         break;
+    case HeaderStatusBadgeState::Waiting:
+        if (!t.captureActive) {
+            title = Tr(Str::StatusNotConnected);
+            subtitle = Tr(Str::StatusNotConnectedSub);
+        } else if (!s.forceTxEnabled) {
+            title = Tr(Str::StatusVoiceOnly);
+            subtitle = Tr(Str::StatusVoiceOnlySub);
+            showAction = true;
+        } else if (!t.musicActive) {
+            title = Tr(Str::StatusWaitingMusic);
+            subtitle = Tr(Str::StatusWaitingMusicSub);
+        } else {
+            title = Tr(Str::StatusNotSending);
+            subtitle = Tr(Str::StatusNotSendingSub);
+        }
+        break;
     case HeaderStatusBadgeState::Error:
         title = Tr(Str::StatusError);
         subtitle = st.message.empty() ? std::wstring(Tr(Str::SourceErrorFallback)) : Utf8ToWide(st.message);
@@ -1459,6 +1482,11 @@ void UpdateStatusCardText(HWND hwnd, const SourceStatus& st) {
         title = Tr(Str::StatusOff);
         subtitle = src.empty() ? std::wstring(Tr(Str::StatusOffHint)) : Tr(Str::StatusReadyPrefix) + route;
         break;
+    }
+    if (showAction != g_statusActionVisible) {
+        g_statusActionVisible = showAction;
+        ShowWindow(GetDlgItem(hwnd, IDC_STATUS_ACTION), showAction ? SW_SHOWNA : SW_HIDE);
+        g_statusTitle.clear(); // text area width changed
     }
     if (title != g_statusTitle || subtitle != g_statusSubtitle) {
         g_statusTitle = title;
@@ -1600,6 +1628,18 @@ void PopulateLanguageCombo(HWND hwnd) {
 }
 
 // Re-labels every control and repaints both windows in the active language.
+// Turns "send music when mic is silent" on or off from anywhere (status card, mini mode).
+void SetForceTxFromUi(HWND hwnd, bool on) {
+    if (GetOwnerCheckboxValue(IDC_FORCE_TX) == on) {
+        return;
+    }
+    SetOwnerCheckboxValue(IDC_FORCE_TX, on);
+    InvalidateRect(GetDlgItem(hwnd, IDC_FORCE_TX), nullptr, TRUE);
+    ApplyLiveSettings(hwnd, false);
+    UpdateStatus(hwnd);
+    RefreshMini(true);
+}
+
 void ApplyLanguageToUi(HWND hwnd) {
     const Str nav[kPageCount] = { Str::NavSource, Str::NavMix, Str::NavHotkeys, Str::NavAppearance, Str::NavDiagnostics };
     for (int i = 0; i < kPageCount; ++i) {
@@ -1607,6 +1647,7 @@ void ApplyLanguageToUi(HWND hwnd) {
     }
     const std::pair<int, Str> labels[] = {
         { IDC_OPEN_MINI, Str::MiniModeButton }, { IDC_RESCAN, Str::Refresh }, { IDC_SAVE, Str::Restart },
+        { IDC_STATUS_ACTION, Str::ActionAlwaysSend },
         { IDC_MUTE, Str::MuteMusic }, { IDC_MIC_INPUT_MUTE, Str::MuteMic },
         { IDC_MUTE_HOTKEY_SET, Str::HotkeySet }, { IDC_MIC_INPUT_HOTKEY_SET, Str::HotkeySet },
         { IDC_THEME_SYSTEM, Str::ThemeSystem }, { IDC_THEME_LIGHT, Str::ThemeLight }, { IDC_THEME_DARK, Str::ThemeDark },
@@ -1911,17 +1952,21 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         for (int i = 0; i < kPageCount; ++i) {
             make(L"BUTTON", Tr(navNames[i]), WS_TABSTOP | BS_OWNERDRAW, S(10), S(72) + (i * S(42)), S(kSidebarWidthPx - 20), S(38), IDC_NAV_FIRST + i, -1);
         }
-        make(L"BUTTON", Tr(Str::MiniModeButton), WS_TABSTOP | BS_OWNERDRAW, S(14), clientH - S(112), S(kSidebarWidthPx - 28), S(32), IDC_OPEN_MINI, -1);
+        make(L"BUTTON", Tr(Str::MiniModeButton), WS_TABSTOP | BS_OWNERDRAW, S(14), clientH - S(130), S(kSidebarWidthPx - 28), S(32), IDC_OPEN_MINI, -1);
         // Shown by ShowUpdateHint() once a newer release is known.
-        HWND update = make(L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, S(14), clientH - S(158), S(kSidebarWidthPx - 28), S(36), IDC_UPDATE, -1);
+        HWND update = make(L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, S(14), clientH - S(176), S(kSidebarWidthPx - 28), S(36), IDC_UPDATE, -1);
         ShowWindow(update, SW_HIDE);
-        const std::wstring versionText = Utf8ToWide(std::string("v") + MICMIX_VERSION + "  \xC2\xB7  by dabinuss");
-        make(L"STATIC", versionText.c_str(), 0, S(20), clientH - S(64), S(kSidebarWidthPx - 30), S(18), IDC_VERSION, -1);
+        const std::wstring versionText = Utf8ToWide(std::string("v") + MICMIX_VERSION + "\nby dabinuss & Mario Franze");
+        make(L"STATIC", versionText.c_str(), 0, S(20), clientH - S(84), S(kSidebarWidthPx - 30), S(38), IDC_VERSION, -1);
         make(L"STATIC", L"github.com/dabinuss/MicMix", SS_NOTIFY, S(20), clientH - S(44), S(kSidebarWidthPx - 30), S(18), IDC_REPO_LINK, -1);
 
         // Status card (all pages) ---------------------------------------------------
         g_rcHeaderBadge = { cx0, S(78), cx1, S(150) };
         make(L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, cx1 - pad - S(140), centerY(g_rcHeaderBadge, S(30)), S(140), S(30), IDC_POWER, -1);
+        // "Always send" shortcut, shown by UpdateStatusCardText() when music only goes out while talking.
+        HWND statusAction = make(L"BUTTON", Tr(Str::ActionAlwaysSend), WS_TABSTOP | BS_OWNERDRAW, cx1 - pad - S(290), centerY(g_rcHeaderBadge, S(32)), S(140), S(32), IDC_STATUS_ACTION, -1);
+        ShowWindow(statusAction, SW_HIDE);
+        g_statusActionVisible = false;
 
         // Source page -----------------------------------------------------------------
         const int fieldX = cx0 + S(250);
@@ -2253,6 +2298,12 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case IDC_POWER:
             if (HIWORD(wParam) == BN_CLICKED) {
                 TogglePower(hwnd);
+                return 0;
+            }
+            break;
+        case IDC_STATUS_ACTION:
+            if (HIWORD(wParam) == BN_CLICKED) {
+                SetForceTxFromUi(hwnd, true);
                 return 0;
             }
             break;

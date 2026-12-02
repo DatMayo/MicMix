@@ -1422,6 +1422,11 @@ TelemetrySnapshot AudioEngine::SnapshotTelemetry() const {
     t.musicActive = sourceRunning_.load(std::memory_order_relaxed) && (nowMs <= (lastSignalMs + 1200ULL));
     t.sourceClipRecent = (lastSourceClipMs != 0ULL) && (nowMs <= (lastSourceClipMs + kClipIndicatorHoldMs));
     t.micClipRecent = (lastMicClipMs != 0ULL) && (nowMs <= (lastMicClipMs + kClipIndicatorHoldMs));
+    // Short hold so the UI does not flip between words while TeamSpeak's voice activation gates.
+    const uint64_t lastSendMs = lastSendTickMs_.load(std::memory_order_relaxed);
+    t.transmitting = (lastSendMs != 0ULL) && (nowMs <= (lastSendMs + 800ULL));
+    const uint64_t lastConsumeMs = lastConsumeTickMs_.load(std::memory_order_relaxed);
+    t.captureActive = (lastConsumeMs != 0ULL) && (nowMs <= (lastConsumeMs + 1500ULL));
     return t;
 }
 
@@ -1569,6 +1574,10 @@ void AudioEngine::EditCapturedVoice(short* samples, int sampleCount, int channel
         if (forceTx && recentMusicSignal) {
             outFlags |= 2;
         }
+        // TeamSpeak's own decision (bit 2 as delivered), not the bit MicMix may add.
+        if ((upstreamFlags & 2) != 0) {
+            lastSendTickMs_.store(nowMs, std::memory_order_relaxed);
+        }
         *edited = outFlags;
         return;
     }
@@ -1652,6 +1661,10 @@ void AudioEngine::EditCapturedVoice(short* samples, int sampleCount, int channel
     }
     if (forceMusicTx) {
         outFlags |= 2;
+    }
+    // TeamSpeak's own decision (bit 2 as delivered), not the bit MicMix may add.
+    if ((upstreamFlags & 2) != 0) {
+        lastSendTickMs_.store(nowMs, std::memory_order_relaxed);
     }
     *edited = outFlags;
 }

@@ -125,6 +125,8 @@ struct TelemetrySnapshot {
     bool  micClipRecent = false;
     float micRmsDbfs = -120.0f;
     float micPeakDbfs = -120.0f;
+    bool  transmitting = false;   // TeamSpeak sent a voice packet within the last moment
+    bool  captureActive = false;  // TeamSpeak delivers capture frames (connected to a server)
 };
 
 extern TS3Functions g_ts3Functions;
@@ -298,6 +300,7 @@ private:
     std::atomic_uint64_t micClipEvents_{0};
     std::atomic_uint64_t reconnectsMirror_{0};
     std::atomic_uint64_t lastConsumeTickMs_{0};
+    std::atomic_uint64_t lastSendTickMs_{0};
     std::atomic_uint64_t lastMusicSignalTickMs_{0};
     std::atomic_uint64_t lastSourceClipTickMs_{0};
     std::atomic_uint64_t lastMicClipTickMs_{0};

@@ -35,6 +35,9 @@ enum class Str : int {
     MiniLive, MiniOff, MiniChooseSource, MiniMusic, MiniMic, MiniHotkeysHint, MiniHotkeyMusic, MiniHotkeyMic,
     WindowTitle,
     UpdateAvailable, RowUpdateCheck, RowUpdateCheckSub,
+    StatusNotConnected, StatusNotConnectedSub, StatusVoiceOnly, StatusVoiceOnlySub,
+    StatusWaitingMusic, StatusWaitingMusicSub, StatusNotSending, StatusNotSendingSub,
+    ActionAlwaysSend, MiniAlwaysSend,
     Count
 };
 

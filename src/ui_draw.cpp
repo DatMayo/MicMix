@@ -309,6 +309,7 @@ StatusVisual GetStatusVisual(HeaderStatusBadgeState state) {
     case HeaderStatusBadgeState::Active: return { Glyph::Check, g_theme.okBg, g_theme.okFg };
     case HeaderStatusBadgeState::Muted: return { Glyph::Pause, g_theme.warnBg, g_theme.warnFg };
     case HeaderStatusBadgeState::Error: return { Glyph::Alert, g_theme.errBg, g_theme.errFg };
+    case HeaderStatusBadgeState::Waiting: return { Glyph::Mic, g_theme.accentSoft, g_theme.dark ? g_theme.accentHover : g_theme.accent };
     default: return { Glyph::Power, g_theme.offBg, g_theme.offFg };
     }
 }
@@ -330,7 +331,7 @@ void DrawStatusCard(HDC hdc) {
 
     SetBkMode(hdc, TRANSPARENT);
     const int textLeft = circle.right + S(16);
-    const int textRight = rc.right - S(150);
+    const int textRight = rc.right - S(g_statusActionVisible ? 300 : 150);
     RECT titleRc{ textLeft, rc.top + S(15), textRight, rc.top + S(36) };
     SetTextColor(hdc, g_theme.text);
     HGDIOBJ oldFont = SelectObject(hdc, g_fontButton ? g_fontButton : g_fontBody);

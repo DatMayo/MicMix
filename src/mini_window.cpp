@@ -19,7 +19,11 @@ int MiniLitSegments(float db, bool active) {
     return std::clamp(static_cast<int>(std::lround(MeterDbToUnit(db) * static_cast<float>(kMiniMeterSegments))), 0, kMiniMeterSegments);
 }
 
+// Bottom line: why nothing is sent right now, otherwise the hotkeys.
 std::wstring MiniHotkeyHint() {
+    if (g_headerStatusBadgeState == HeaderStatusBadgeState::Waiting && !g_statusTitle.empty()) {
+        return g_statusTitle;
+    }
     const bool music = g_muteHotkeyVk != 0;
     const bool mic = g_micInputMuteHotkeyVk != 0;
     if (!music && !mic) {
@@ -58,7 +62,8 @@ void RefreshMini(bool force) {
         (GetOwnerCheckboxValue(IDC_MUTE) ? 2 : 0) |
         (GetOwnerCheckboxValue(IDC_MIC_INPUT_MUTE) ? 4 : 0) |
         (IsWindowEnabled(GetDlgItem(main, IDC_MUTE)) ? 8 : 0) |
-        (IsWindowEnabled(GetDlgItem(main, IDC_MIC_INPUT_MUTE)) ? 16 : 0);
+        (IsWindowEnabled(GetDlgItem(main, IDC_MIC_INPUT_MUTE)) ? 16 : 0) |
+        (GetOwnerCheckboxValue(IDC_FORCE_TX) ? 32 : 0);
     if (force || flags != g_miniLastFlags) {
         g_miniLastFlags = flags;
         EnableWindow(GetDlgItem(mini, IDC_MINI_MUTE_MUSIC), (flags & 8) ? TRUE : FALSE);
@@ -66,8 +71,12 @@ void RefreshMini(bool force) {
         InvalidateRect(GetDlgItem(mini, IDC_MINI_POWER), nullptr, FALSE);
         InvalidateRect(GetDlgItem(mini, IDC_MINI_MUTE_MUSIC), nullptr, FALSE);
         InvalidateRect(GetDlgItem(mini, IDC_MINI_MUTE_MIC), nullptr, FALSE);
+        InvalidateRect(GetDlgItem(mini, IDC_MINI_FORCE_TX), nullptr, FALSE);
     }
-    if (force) {
+    static std::wstring lastHint;
+    std::wstring hint = MiniHotkeyHint();
+    if (force || hint != lastHint) {
+        lastHint = std::move(hint);
         InvalidateRect(mini, &g_rcMiniHint, FALSE);
     }
 }
@@ -263,6 +272,31 @@ void DrawMiniMuteButton(const DRAWITEMSTRUCT* dis, bool mic) {
     SelectObject(dis->hDC, oldFont);
 }
 
+// "Send music all the time": label on the left, switch on the right.
+void DrawMiniForceTxRow(const DRAWITEMSTRUCT* dis) {
+    RECT rc = dis->rcItem;
+    FillSolidRect(dis->hDC, rc, g_theme.content);
+    const bool on = GetOwnerCheckboxValue(IDC_FORCE_TX);
+    const bool hover = dis->hwndItem == g_hoverControl;
+    DrawRoundRect(dis->hDC, rc, S(10), FilledBordered(hover ? g_theme.buttonHover : g_theme.card, g_theme.border));
+    const int trackW = S(40);
+    const int trackH = S(20);
+    RECT track{ rc.right - S(14) - trackW, rc.top + ((rc.bottom - rc.top - trackH) / 2), rc.right - S(14), 0 };
+    track.bottom = track.top + trackH;
+    DrawSwitch(dis->hDC, track, on, hover, false);
+    if (ShouldDrawFocusRing(dis)) {
+        RECT ring = rc;
+        InflateRect(&ring, -S(3), -S(3));
+        DrawRoundRect(dis->hDC, ring, S(8), Outline(g_theme.text, static_cast<float>(std::max(1, S(1)))));
+    }
+    RECT textRc{ rc.left + S(14), rc.top, track.left - S(10), rc.bottom };
+    SetBkMode(dis->hDC, TRANSPARENT);
+    SetTextColor(dis->hDC, g_theme.text);
+    HGDIOBJ oldFont = SelectObject(dis->hDC, g_fontBody);
+    DrawTextW(dis->hDC, Tr(Str::MiniAlwaysSend), -1, &textRc, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+    SelectObject(dis->hDC, oldFont);
+}
+
 void ExitMiniMode(int page) {
     HWND main = g_hwnd.load(std::memory_order_acquire);
     g_miniMode.store(false, std::memory_order_release);
@@ -301,6 +335,7 @@ bool DispatchMiniDrawItem(const DRAWITEMSTRUCT* dis) {
     case IDC_MINI_CLOSE: DrawMiniIconButton(dis, Glyph::Close, false); return true;
     case IDC_MINI_MUTE_MUSIC: DrawMiniMuteButton(dis, false); return true;
     case IDC_MINI_MUTE_MIC: DrawMiniMuteButton(dis, true); return true;
+    case IDC_MINI_FORCE_TX: DrawMiniForceTxRow(dis); return true;
     default: return false;
     }
 }
@@ -326,7 +361,8 @@ LRESULT CALLBACK MiniWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         g_rcMiniMicMeter = { S(100), S(342), S(328), S(350) };
         make(L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, 18, 386, 157, 48, IDC_MINI_MUTE_MUSIC);
         make(L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, 185, 386, 157, 48, IDC_MINI_MUTE_MIC);
-        g_rcMiniHint = { S(18), S(444), S(342), S(466) };
+        make(L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, 18, 444, 324, 40, IDC_MINI_FORCE_TX);
+        g_rcMiniHint = { S(18), S(486), S(342), S(506) };
         ApplyControlTheme(hwnd);
         InstallButtonHoverTracking(hwnd);
         ApplyMiniFonts(hwnd);
@@ -413,6 +449,9 @@ LRESULT CALLBACK MiniWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             return 0;
         case IDC_MINI_MUTE_MIC:
             ToggleMainMute(true);
+            return 0;
+        case IDC_MINI_FORCE_TX:
+            if (main) SetForceTxFromUi(main, !GetOwnerCheckboxValue(IDC_FORCE_TX));
             return 0;
         default:
             return 0;
