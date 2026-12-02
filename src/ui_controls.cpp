@@ -222,6 +222,9 @@ enum class ButtonKind {
 };
 
 ButtonKind ResolveButtonKind(int id) {
+    if (id == IDC_STATUS_ACTION) {
+        return ButtonKind::Primary;
+    }
     if (id == IDC_MONITOR && MicMixApp::Instance().IsMonitorEnabled()) {
         return ButtonKind::Active;
     }

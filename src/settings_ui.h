@@ -74,6 +74,7 @@ enum ControlId {
     IDC_LANGUAGE = 1042,
     IDC_UPDATE = 1043,
     IDC_UPDATE_CHECK = 1044,
+    IDC_STATUS_ACTION = 1045,
     IDC_NAV_FIRST = 1050, // IDC_NAV_FIRST + page index
     IDC_NAV_LAST = 1054,
     // Mini window
@@ -85,6 +86,7 @@ enum ControlId {
     IDC_MINI_PIN = 1105,
     IDC_MINI_EXPAND = 1106,
     IDC_MINI_CLOSE = 1107,
+    IDC_MINI_FORCE_TX = 1108,
 };
 
 enum UiPage {
@@ -117,6 +119,7 @@ enum class HeaderStatusBadgeState {
     Muted,
     Off,
     Error,
+    Waiting, // on, but TeamSpeak is not sending right now
 };
 
 struct SourceChoice {
@@ -225,7 +228,7 @@ constexpr int kContentLeftPx = kSidebarWidthPx + 30;
 constexpr int kContentRightPx = kClientWidthPx - 30;
 constexpr int kRowPadPx = 18;
 constexpr int kMiniClientWidthPx = 360;
-constexpr int kMiniClientHeightPx = 476;
+constexpr int kMiniClientHeightPx = 510;
 constexpr int kMiniMeterSegments = 24;
 constexpr DWORD kMainWindowStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
 constexpr DWORD kMiniWindowStyle = WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU | WS_CLIPCHILDREN;
@@ -434,9 +437,9 @@ void ReleaseUiResources();
 void SetControlFont(HWND hwnd, int id, HFONT font);
 void SetStatusText(HWND hwnd, const std::wstring& text);
 void SetControlEnabled(HWND hwnd, int controlId, bool enabled);
-HeaderStatusBadgeState ResolveHeaderStatusBadgeState(const MicMixSettings& settings, const SourceStatus& status);
+HeaderStatusBadgeState ResolveHeaderStatusBadgeState(const MicMixSettings& settings, const SourceStatus& status, const TelemetrySnapshot& t);
 void UpdateWindowTitleState(HWND hwnd, bool active);
-void UpdateHeaderStatusBadgeState(HWND hwnd, const MicMixSettings& settings, const SourceStatus& status);
+void UpdateHeaderStatusBadgeState(HWND hwnd, const MicMixSettings& settings, const SourceStatus& status, const TelemetrySnapshot& t);
 int GainDbToSlider(float db);
 float SliderToGainDb(int slider);
 int MeterDbToPixels(float dbfs, int widthPx);
@@ -513,7 +516,8 @@ const wchar_t* PageTitle(int page);
 void ShowPage(HWND hwnd, int page, bool persist);
 void TogglePower(HWND hwnd);
 std::wstring GetComboSelectedText(HWND combo);
-void UpdateStatusCardText(HWND hwnd, const SourceStatus& st);
+void UpdateStatusCardText(HWND hwnd, const MicMixSettings& s, const SourceStatus& st, const TelemetrySnapshot& t);
+extern bool g_statusActionVisible;
 int MiniLitSegments(float db, bool active);
 std::wstring MiniHotkeyHint();
 void RefreshMini(bool force);
@@ -531,6 +535,8 @@ HWND CreateMiniWindow(HWND main);
 void EnterMiniMode(HWND main);
 void PopulateLanguageCombo(HWND hwnd);
 void ApplyLanguageToUi(HWND hwnd);
+void SetForceTxFromUi(HWND hwnd, bool on);
+void DrawMiniForceTxRow(const DRAWITEMSTRUCT* dis);
 void SetUiLanguage(HWND hwnd, const std::string& code);
 void EnablePerMonitorDpiForThread();
 SIZE WindowSizeForClient(int clientW, int clientH, DWORD style, int dpi);
