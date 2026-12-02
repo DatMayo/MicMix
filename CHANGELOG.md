@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Music is sent reliably with voice activation: while MicMix forces transmission it now notices within 250 ms when TeamSpeak switches voice activation or the input back on and re-applies the forced state, instead of only every 12 seconds (music was only heard while speaking).
+- With `Send music when mic is silent`, the microphone no longer stays open the whole time: in the default `auto_ts` gate mode MicMix gates the mic on its input level against your TeamSpeak voice activation level, because TeamSpeak's own talk status is meaningless while its voice activation is off. Muting the mic is no longer needed to avoid sending room noise.
+- Sidebar and other buttons no longer flicker when the mouse moves over them.
+
 ## [1.5.0] - 2026-11-15
 
 ### Added

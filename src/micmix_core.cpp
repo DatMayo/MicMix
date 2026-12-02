@@ -45,6 +45,9 @@ constexpr int  kVoiceTxPollMs = 40;
 constexpr uint64_t kTalkEventFreshMs = 450ULL;
 constexpr uint64_t kForceTxMusicWindowMs = 6000ULL;
 constexpr uint64_t kVoiceTxReapplyMs = 12000ULL;
+// Between full re-applies, check this often whether TeamSpeak switched voice activation
+// or the input back on (it does on some profile and hotkey events).
+constexpr uint64_t kVoiceTxVerifyMs = 250ULL;
 constexpr uint64_t kCaptureWatchdogSilenceMs = 4500ULL;
 constexpr uint64_t kCaptureWatchdogCooldownMs = 12000ULL;
 constexpr uint64_t kMusicMetaUpdateMinIntervalMs = 2000ULL;
@@ -3709,7 +3712,36 @@ void MicMixApp::SetVoiceRecordingState(bool active, uint64 schid) {
     const MicMixSettings runtimeSettings = GetSettings();
     const bool forceTsFilters = runtimeSettings.micForceTsFilters;
     if (sameSchid && nowMs <= (lastNudgeMs + kVoiceTxReapplyMs)) {
-        return;
+        static uint64_t lastVerifyMs = 0;
+        static uint64_t lastRevertLogMs = 0;
+        if (nowMs < (lastVerifyMs + kVoiceTxVerifyMs)) {
+            return;
+        }
+        lastVerifyMs = nowMs;
+        int verifyInput = INPUT_ACTIVE;
+        const unsigned int errVerifyInput = g_ts3Functions.getClientSelfVariableAsInt(
+            schid, CLIENT_INPUT_DEACTIVATED, &verifyInput);
+        char* verifyVadStr = nullptr;
+        const unsigned int errVerifyVad = g_ts3Functions.getPreProcessorConfigValue(schid, "vad", &verifyVadStr);
+        bool verifyVadOn = false;
+        if ((errVerifyVad == ERROR_ok || errVerifyVad == ERROR_ok_no_update) && verifyVadStr) {
+            verifyVadOn = (_stricmp(verifyVadStr, "true") == 0);
+        }
+        if (verifyVadStr && g_ts3Functions.freeMemory) {
+            g_ts3Functions.freeMemory(verifyVadStr);
+        }
+        const bool inputReadOk = (errVerifyInput == ERROR_ok || errVerifyInput == ERROR_ok_no_update);
+        const bool inputStillActive = !inputReadOk || (verifyInput == INPUT_ACTIVE);
+        if (inputStillActive && !verifyVadOn) {
+            return;
+        }
+        if (nowMs > (lastRevertLogMs + 5000ULL)) {
+            LogWarn("talk_mode reverted by client schid=" + std::to_string(schid) +
+                    " vad=" + std::string(verifyVadOn ? "true" : "false") +
+                    " input_state=" + std::to_string(verifyInput) + " -> reapplying");
+            lastRevertLogMs = nowMs;
+        }
+        // Fall through: re-apply the forced state right away instead of after 12 s.
     }
 
     if (recordingState == VoiceRecordingState::ActiveOtherServer) {
@@ -4286,9 +4318,18 @@ void MicMixApp::VoiceTxThreadMain() {
                                 }
                             }
 
-                            if (gateMode == MicGateMode::AutoTs) {
-                                // Strict TS auto mode: trust TS talk-status event for open/close
-                                // instead of local dB heuristics.
+                            // While MicMix forces continuous transmission, TeamSpeak's own voice
+                            // activation is switched off, so its talk status no longer reflects
+                            // speech (it reports talking all the time, or nothing). In AutoTs mode,
+                            // gate on the TS input level against the user's TS activation level
+                            // instead, which is what TeamSpeak's voice activation would do.
+                            const bool levelGate = haveMicDb;
+                            if (gateMode == MicGateMode::AutoTs && levelGate) {
+                                candidateOpen = false;
+                                haveDecision = false;
+                            }
+                            if (gateMode == MicGateMode::AutoTs && !levelGate) {
+                                // No level available: trust TS talk-status events.
                                 if (talkEventMs != 0 && nowMs <= (talkEventMs + kTalkEventFreshMs)) {
                                     candidateOpen = ownTalkStatusActive_.load(std::memory_order_acquire);
                                     haveDecision = true;
@@ -4354,7 +4395,7 @@ void MicMixApp::VoiceTxThreadMain() {
 
                             const uint64_t vadHoldMs = static_cast<uint64_t>(std::clamp(vadExtraBufferSize, 0, 50)) * 20ULL;
                             uint64_t effectiveHoldMs = vadHoldMs;
-                            if (gateMode != MicGateMode::AutoTs) {
+                            if (gateMode != MicGateMode::AutoTs || levelGate) {
                                 const uint64_t minHoldMs = keyboardGuardEnabled ? 160ULL : 40ULL;
                                 effectiveHoldMs = std::max<uint64_t>(vadHoldMs, minHoldMs);
                             }
