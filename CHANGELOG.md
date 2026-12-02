@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-02
+
 ### Added
 
 - The status card shows whether TeamSpeak really sends right now. If not, it says why: not connected to a server, music only while you talk (with an `Always send` button), waiting for music, or TeamSpeak not sending.
