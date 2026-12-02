@@ -292,6 +292,19 @@ void ToggleMainMute(bool mic) {
     RefreshMini(true);
 }
 
+bool DispatchMiniDrawItem(const DRAWITEMSTRUCT* dis) {
+    switch (dis->CtlID) {
+    case IDC_MINI_POWER: DrawMiniPowerButton(dis); return true;
+    case IDC_MINI_SOURCE: DrawMiniSourceChip(dis); return true;
+    case IDC_MINI_PIN: DrawMiniIconButton(dis, Glyph::Pin, g_miniPinned); return true;
+    case IDC_MINI_EXPAND: DrawMiniIconButton(dis, Glyph::Expand, false); return true;
+    case IDC_MINI_CLOSE: DrawMiniIconButton(dis, Glyph::Close, false); return true;
+    case IDC_MINI_MUTE_MUSIC: DrawMiniMuteButton(dis, false); return true;
+    case IDC_MINI_MUTE_MIC: DrawMiniMuteButton(dis, true); return true;
+    default: return false;
+    }
+}
+
 LRESULT CALLBACK MiniWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
     case WM_CREATE: {
@@ -367,16 +380,9 @@ LRESULT CALLBACK MiniWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (!dis) {
             return FALSE;
         }
-        switch (dis->CtlID) {
-        case IDC_MINI_POWER: DrawMiniPowerButton(dis); return TRUE;
-        case IDC_MINI_SOURCE: DrawMiniSourceChip(dis); return TRUE;
-        case IDC_MINI_PIN: DrawMiniIconButton(dis, Glyph::Pin, g_miniPinned); return TRUE;
-        case IDC_MINI_EXPAND: DrawMiniIconButton(dis, Glyph::Expand, false); return TRUE;
-        case IDC_MINI_CLOSE: DrawMiniIconButton(dis, Glyph::Close, false); return TRUE;
-        case IDC_MINI_MUTE_MUSIC: DrawMiniMuteButton(dis, false); return TRUE;
-        case IDC_MINI_MUTE_MIC: DrawMiniMuteButton(dis, true); return TRUE;
-        default: return FALSE;
-        }
+        bool handled = false;
+        DrawItemBuffered(dis, [&handled](const DRAWITEMSTRUCT* d) { handled = DispatchMiniDrawItem(d); });
+        return handled ? TRUE : FALSE;
     }
     case WM_COMMAND: {
         if (HIWORD(wParam) != BN_CLICKED) {

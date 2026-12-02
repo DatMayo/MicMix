@@ -1787,6 +1787,42 @@ void SyncDpiToWindow(HWND w) {
     }
 }
 
+bool DispatchMainDrawItem(HWND hwnd, const DRAWITEMSTRUCT* dis) {
+    if (dis->CtlID == IDC_SOURCE) {
+        DrawSourceComboItem(dis);
+        return true;
+    }
+    if (dis->CtlID == IDC_MIC_DEVICE || dis->CtlID == IDC_LANGUAGE) {
+        DrawPlainComboItem(dis);
+        return true;
+    }
+    if (IsOwnerPushButtonControlId(static_cast<int>(dis->CtlID))) {
+        DrawPushButton(dis);
+        return true;
+    }
+    if (IsThemeSegmentControlId(static_cast<int>(dis->CtlID))) {
+        DrawThemeSegment(hwnd, dis);
+        return true;
+    }
+    if (dis->CtlID == IDC_UPDATE) {
+        DrawUpdateButton(dis);
+        return true;
+    }
+    if (IsOwnerCheckboxControlId(static_cast<int>(dis->CtlID))) {
+        DrawOwnerCheckbox(dis);
+        return true;
+    }
+    if (IsNavControlId(static_cast<int>(dis->CtlID))) {
+        DrawNavItem(dis);
+        return true;
+    }
+    if (dis->CtlID == IDC_POWER) {
+        DrawPowerToggle(dis, IsSourceStateActive(MicMixApp::Instance().GetSourceStatus().state));
+        return true;
+    }
+    return false;
+}
+
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
     case WM_CREATE: {
@@ -2017,39 +2053,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         if (!dis) {
             return FALSE;
         }
-        if (dis->CtlID == IDC_SOURCE) {
-            DrawSourceComboItem(dis);
+        if (dis->CtlType == ODT_BUTTON) {
+            DrawItemBuffered(dis, [hwnd](const DRAWITEMSTRUCT* d) { DispatchMainDrawItem(hwnd, d); });
             return TRUE;
         }
-        if (dis->CtlID == IDC_MIC_DEVICE || dis->CtlID == IDC_LANGUAGE) {
-            DrawPlainComboItem(dis);
-            return TRUE;
-        }
-        if (IsOwnerPushButtonControlId(static_cast<int>(dis->CtlID))) {
-            DrawPushButton(dis);
-            return TRUE;
-        }
-        if (IsThemeSegmentControlId(static_cast<int>(dis->CtlID))) {
-            DrawThemeSegment(hwnd, dis);
-            return TRUE;
-        }
-        if (dis->CtlID == IDC_UPDATE) {
-            DrawUpdateButton(dis);
-            return TRUE;
-        }
-        if (IsOwnerCheckboxControlId(static_cast<int>(dis->CtlID))) {
-            DrawOwnerCheckbox(dis);
-            return TRUE;
-        }
-        if (IsNavControlId(static_cast<int>(dis->CtlID))) {
-            DrawNavItem(dis);
-            return TRUE;
-        }
-        if (dis->CtlID == IDC_POWER) {
-            DrawPowerToggle(dis, IsSourceStateActive(MicMixApp::Instance().GetSourceStatus().state));
-            return TRUE;
-        }
-        return FALSE;
+        return DispatchMainDrawItem(hwnd, dis) ? TRUE : FALSE;
     }
     case WM_NOTIFY: {
         auto* hdr = reinterpret_cast<NMHDR*>(lParam);
