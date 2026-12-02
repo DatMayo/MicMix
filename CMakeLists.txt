@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 set(MICMIX_VERSION_OVERRIDE "" CACHE STRING "Explicit MicMix version override (e.g. 1.2.9)")
-set(MICMIX_UPDATE_REPO "DatMayo/MicMix" CACHE STRING "GitHub repository (owner/name) checked for new releases")
+set(MICMIX_UPDATE_REPO "dabinuss/MicMix" CACHE STRING "GitHub repository (owner/name) checked for new releases")
 
 set(MICMIX_VERSION "1.5.1")
 if(MICMIX_VERSION_OVERRIDE)

@@ -5,10 +5,7 @@
 MicMix is a Windows plugin for TeamSpeak 3 that mixes a second audio source (music, browser audio, media player
 audio, etc.) into your microphone stream. Talk and play audio in the same channel, without virtual cable chains.
 
-**[⬇ Download the latest release](https://github.com/DatMayo/MicMix/releases/latest)** (`MicMix-x.y.z-win64.ts3_plugin`)
-
-This is a fork by [DatMayo](https://github.com/DatMayo) of [dabinuss/MicMix](https://github.com/dabinuss/MicMix) with a redesigned settings window, mini
-mode, dark mode, translations, an update notice and automated builds and releases.
+**[⬇ Download the latest release](https://github.com/dabinuss/MicMix/releases/latest)** (`MicMix-x.y.z-win64.ts3_plugin`)
 
 ## Important Disclaimer
 
@@ -63,7 +60,7 @@ security concerns.
 
 ## Quick Start
 
-1. [Download](https://github.com/DatMayo/MicMix/releases/latest) the `.ts3_plugin` file and double-click it,
+1. [Download](https://github.com/dabinuss/MicMix/releases/latest) the `.ts3_plugin` file and double-click it,
    then confirm the installation in TeamSpeak.
 2. In TeamSpeak, enable `MicMix` under *Tools → Options → Addons* (or *Plugins*).
 3. Open *Plugins → MicMix → MicMix Settings…*.
@@ -107,7 +104,7 @@ If you close MicMix while in mini mode, it reopens in mini mode at the same posi
 
 The first time the settings window opens in a TeamSpeak session, MicMix asks GitHub in the background for the
 latest release of this repository
-(`https://api.github.com/repos/DatMayo/MicMix/releases/latest`). If it is newer than your version, the sidebar
+(`https://api.github.com/repos/dabinuss/MicMix/releases/latest`). If it is newer than your version, the sidebar
 shows **Update x.y.z available**, which opens the release page.
 
 - Nothing is downloaded or installed automatically.
@@ -225,7 +222,7 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 CMake options: `MICMIX_VERSION_OVERRIDE` (version string), `MICMIX_BUILD_TESTS` (`ON`/`OFF`),
-`MICMIX_UPDATE_REPO` (repository checked for updates, default `DatMayo/MicMix`).
+`MICMIX_UPDATE_REPO` (repository checked for updates, default `dabinuss/MicMix`).
 
 </details>
 
@@ -272,7 +269,8 @@ are generated from the commit subjects (Added / Fixed / Changed).
 
 ## Credits
 
-- Original MicMix by [dabinuss](https://github.com/dabinuss/MicMix).
-- Fork by [DatMayo](https://github.com/DatMayo/MicMix).
+- MicMix by [dabinuss](https://github.com/dabinuss/MicMix).
+- Settings window redesign, mini mode, dark mode, translations, update notice and build/release automation by
+  [DatMayo](https://github.com/DatMayo).
 - Third-party components: see [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
 - Architecture notes and roadmap: [`DEVPLAN.md`](./DEVPLAN.md).
