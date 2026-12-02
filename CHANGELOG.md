@@ -8,7 +8,7 @@ All notable changes to this project are documented in this file.
 
 - The status card shows whether TeamSpeak really sends right now. If not, it says why: not connected to a server, music only while you talk (with an `Always send` button), waiting for music, or TeamSpeak not sending.
 - Mini mode has a `Send music all the time` switch, and its bottom line shows why nothing is sent.
-- Mario Franze is listed as co-author (TeamSpeak plugin info, sidebar, README).
+- DatMayo is listed as co-author (TeamSpeak plugin info, sidebar, README).
 
 ### Fixed
 

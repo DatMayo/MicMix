@@ -7,7 +7,7 @@ audio, etc.) into your microphone stream. Talk and play audio in the same channe
 
 **[⬇ Download the latest release](https://github.com/DatMayo/MicMix/releases/latest)** (`MicMix-x.y.z-win64.ts3_plugin`)
 
-This is a fork by Mario Franze of [dabinuss/MicMix](https://github.com/dabinuss/MicMix) with a redesigned settings window, mini
+This is a fork by [DatMayo](https://github.com/DatMayo) of [dabinuss/MicMix](https://github.com/dabinuss/MicMix) with a redesigned settings window, mini
 mode, dark mode, translations, an update notice and automated builds and releases.
 
 ## Important Disclaimer
@@ -273,6 +273,6 @@ are generated from the commit subjects (Added / Fixed / Changed).
 ## Credits
 
 - Original MicMix by [dabinuss](https://github.com/dabinuss/MicMix).
-- Fork by Mario Franze ([DatMayo](https://github.com/DatMayo/MicMix)).
+- Fork by [DatMayo](https://github.com/DatMayo/MicMix).
 - Third-party components: see [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
 - Architecture notes and roadmap: [`DEVPLAN.md`](./DEVPLAN.md).

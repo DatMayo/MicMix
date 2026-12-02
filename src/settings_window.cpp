@@ -1956,7 +1956,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         // Shown by ShowUpdateHint() once a newer release is known.
         HWND update = make(L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, S(14), clientH - S(176), S(kSidebarWidthPx - 28), S(36), IDC_UPDATE, -1);
         ShowWindow(update, SW_HIDE);
-        const std::wstring versionText = Utf8ToWide(std::string("v") + MICMIX_VERSION + "\nby dabinuss & Mario Franze");
+        const std::wstring versionText = Utf8ToWide(std::string("v") + MICMIX_VERSION + "\nby dabinuss & DatMayo");
         make(L"STATIC", versionText.c_str(), 0, S(20), clientH - S(84), S(kSidebarWidthPx - 30), S(38), IDC_VERSION, -1);
         make(L"STATIC", L"github.com/dabinuss/MicMix", SS_NOTIFY, S(20), clientH - S(44), S(kSidebarWidthPx - 30), S(18), IDC_REPO_LINK, -1);
 
